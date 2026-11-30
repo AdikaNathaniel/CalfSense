@@ -1,0 +1,1330 @@
+---
+title: "COMPAG figures and tables"
+author: "Tarmo Niine"
+format: html
+editor: visual
+---
+
+```text
+=========================================================================
+COMPUTATIONAL REPRODUCIBILITY MANIFEST
+Generated on: 2026-06-30 12:58:05.790285
+=========================================================================
+
+[Core Software Environments]
+  R Engine:         R version 4.6.0 (2026-04-24 ucrt)
+  RStudio IDE:      2026.5.1.225
+  Operating System: Windows 10 x64 (x86-64)
+
+[Active Production Package Dependencies]
+  binom           : v1.1.1.1
+  boot            : v1.3.32
+  broom.mixed     : v0.2.9.7
+  car             : v3.1.5
+  carData         : v3.0.6
+  cobalt          : v4.6.3
+  cowplot         : v1.2.0
+  dplyr           : v1.2.1
+  extrafont       : v0.20
+  flextable       : v0.9.11
+  forcats         : v1.0.1
+  ggplot2         : v4.0.3
+  ggpubr          : v0.6.3
+  gridExtra       : v2.3
+  gt              : v1.3.0
+  gtsummary       : v2.5.1
+  lme4            : v2.0.1
+  logistf         : v1.26.1
+  lubridate       : v1.9.5
+  Matrix          : v1.7.5
+  officer         : v0.7.5
+  pdftools        : v3.9.0
+  purrr           : v1.2.2
+  readr           : v2.2.0
+  readxl          : v1.5.0
+  rvest           : v1.0.5
+  scales          : v1.4.0
+  stringr         : v1.6.0
+  survival        : v3.8.6
+  survminer       : v0.5.2
+  tibble          : v3.3.1
+  tidyr           : v1.3.2
+  tidyverse       : v2.0.0
+  tikzDevice      : v0.12.6
+  WeightIt        : v1.7.0
+
+=========================================================================
+
+```
+
+## Load required packages
+
+```{r packages}
+#| message: false
+#| output: false
+#| echo: false
+
+library(tidyverse)
+library(scales) # Figure 3 & 5
+library(ggplot2) 
+library(grid) # required for more prescise placment of plots
+library(readr) # for CSV file import
+
+library(gt)        # For table 3
+library(logistf)   # For Firth's penalized regression (rare events)
+library(gtsummary) # For table 3
+
+library(tikzDevice) # Figure 3 (requires LaTeX, for example TinyTeX)
+library(tools)
+library(pdftools)
+
+library(survival) # Figure 5
+library(survminer) # Figure 5
+library(cowplot) # Figure 5
+
+# Figure S1 plot
+library(WeightIt)
+library(cobalt)
+library(extrafont) # Ensure fonts are loaded
+
+library(flextable) # table creation and export
+library(boot)     # Required for the bootstrapping function
+library(officer)  # Required for border styling
+
+```
+
+
+## Import data
+
+Variables description in following section.
+
+```{r import_data}
+#| message: false
+
+# import calves health data
+calves_health <- read_csv("calves_health.csv")
+
+# firth analysis table
+analysis_df <- read_csv("analysis_df.csv")
+
+# Gastro Intestinal (GI) bolus data set
+GIList <- read_csv("GIList.csv")
+
+# Full health scoring data set by calf
+health_data <- read_csv("health_data.csv")
+
+```
+
+## Data sets used (name & variables)
+
+### calves_health - variables:
+
+- "Calf" - calf ID number (three or four digits)
+- "Farm" - farm A or B. 
+- "first_obs" - date and time when the first health scoring was performed by farm personnel.
+- "last_obs" - date and time when the last health scoring was performed by farm personnel.
+- "max_healthScore" - highest recorded cumulative health score result. The cumulative health score was calculated by summing the scores of all rows.
+- "n_records" - no of health scoring records performed by animal. Range from 1-14.
+
+### analysis_df - variables:
+
+- "calf_id" - calf ID number (three or four digits)
+- "farm" - farm A or B.
+- "group" - skin preparation groups: CWI: Clipping + Washing + Injection; WI: Washing + Injection; IO: Injection Only.
+- "insertion" - date of SCI insertion
+- "birth" - date of birth
+- "dead" - date of death (if survived longer than observation period then NA)
+- "failure_date" - date of SCI failure (if survived longer than observation period then NA)
+- "death_age" - age in days on the day of death
+- "fail_age" - age in days on the day of SCI failure
+- "data" - theoretical maximum number of hours from which SCI data was able to be extracted. This was calculated "birth - to 60 days post implantation". Maximum no. of observations was 1440 (60 days * 24 hours).             
+- "dataReal" - same as previous variable, however first day of observations were disregarded, as it included environmental temperature before the SCI insertion took place. This number indicates the number of SCI observations which were actually usable in first 60 days period after implantatation.
+- "days_to_expulsion" - time in days if SCI was expelled. (NA = SCI survived for 60 days observation period).
+- "order" - the order in which SCI-s were inserted in both farms. For example "1" (in Farm A) = The first SCI inserted in farm A. 
+- "days_to_death" - time in days when calf died (NA = calf survived 60 days observation period). 
+- "days_to_insert" - calf age in days when SCI was inserted.   
+- "fail_wound" - binary (0/1). 0 = SCI was not expelled and wound score of the animal was not 2 or higher; 1 = SCI was expelled and wound score was 2 or higher.
+- "fail_expulsion" - binary (0/1). 0 = SCI did not fail; 1 = SCI failed.
+- "fail_sae_death" - binary (0/1). 0 = Calf did not die due to Severe Adverse Effect (SAE); 1 = Calf died due to SCI possible implantation related SAE.
+- "is_failure" - binary (0/1). 0 = SCI did not fail; 1 = SCI failed.
+- "is_failure_fac" - factor (Success/Failure): Success = SCI did not fail in 60 days post implantation; Failure = failed in 60 days post implantation.
+- "baseline_healthScore" = first cumulative health score recorded for specific calf, thus considered as the base line. 
+- "baseline_date" = date and time when first health score was recorded.
+
+### GIList - variables:
+
+- "status": categorical variable, denoting Gastro Intestinal (GI) bolus transition type.
+  - SM (Successful Migration) represents natural passage through the GI tract, summarized by the mean. 
+  - SI (Successful Retention) represents devices remaining in the GI tract until the undetermined conclusion. 
+  - ME denotes hardware failure (battery/connectivity).
+  - IF denotes immediate procedural failure (regurgitation).
+- "exit": date, when GI exit from animal was detected or when connection was lost permanently.
+- "time_to_exit": time in days from GI insertion till exit.
+
+### health_data - variables:
+
+- "Calf" - calf ID number (three or four digits)
+- "time"
+- Modified Wisconsin Calf Health Scoring Chart (scored 0--3). 0 = normal, 1 = mild, 2 = moderate and 3 = severe. 
+  - "Nasal" - Nasal Discharge 
+  - "Eye" - Ocular Discharge 
+  - "Ear" - Ear Position 
+  - "Cough" - Cough 
+  - "Fecal" - Fecal Consistency 
+  - "Navel" - Umbilicus (navel status) 
+  - "Joints" - Joints (inflammation)
+  - "Wounds" - Injection Site   
+  - "Behavior" - General Behavior 
+- "Temp" - rectal temperature  (°C), measured, by farm assistant.
+- "healthScore" - cumulative health score per row (calf), this was calculated by summing the scores of a single row.
+- "Farm" - farm A or B. 
+
+
+# Table 2
+
+Frequency distribution of daily clinical health scores recorded during the 14-day post-implantation phase. 
+
+```{r table_2}
+
+# Rename farm variable
+df_processed <- health_data %>%
+  mutate(Farm_Group = if_else(str_detect(Farm, "A"), "Farm_A", "Farm_B"))
+
+# Calculate dynamic denominators (Total Calf-Day Observations per Farm)
+farm_denominators <- df_processed %>%
+  group_by(Farm_Group) %>%
+  summarise(Total_Obs = n(), .groups = "drop")
+
+# Function to dynamically extract counts for primary categories
+calculate_primary_metrics <- function(data, variable, category_label, score_labels) {
+  data %>%
+    group_by(Farm_Group) %>%
+    summarise(
+      Abnormal = sum(.data[[variable]] >= 1, na.rm = TRUE),
+      S1       = sum(.data[[variable]] == 1, na.rm = TRUE),
+      S2       = sum(.data[[variable]] == 2, na.rm = TRUE),
+      S3       = sum(.data[[variable]] == 3, na.rm = TRUE),
+      .groups  = "drop"
+    ) %>%
+    pivot_longer(cols = -Farm_Group, names_to = "MetricType", values_to = "N") %>%
+    mutate(
+      RowLabel = case_when(
+        MetricType == "Abnormal" ~ category_label,
+        MetricType == "S1"       ~ score_labels[1],
+        MetricType == "S2"       ~ score_labels[2],
+        MetricType == "S3"       ~ score_labels[3]
+      ),
+      Row_Order = case_when(
+        MetricType == "Abnormal" ~ 1,
+        MetricType == "S1"       ~ 2,
+        MetricType == "S2"       ~ 3,
+        MetricType == "S3"       ~ 4
+      )
+    )
+}
+
+# Evaluations across primary systems
+fecal_dynamic <- calculate_primary_metrics(df_processed, "Fecal", "Fecal Consistency", c("Score 1 (Soft)", "Score 2 (Loose)", "Score 3 (Watery)")) %>% mutate(Cat_Order = 1)
+nasal_dynamic <- calculate_primary_metrics(df_processed, "Nasal", "Nasal Discharge", c("Score 1 (Mild)", "Score 2 (Moderate)", "Score 3 (Severe)")) %>% mutate(Cat_Order = 2)
+eye_dynamic   <- calculate_primary_metrics(df_processed, "Eye", "Eye Discharge", c("Score 1 (Mild)", "Score 2 (Moderate)", "Score 3 (Severe)")) %>% mutate(Cat_Order = 3)
+
+# Calculate "Other Categories" using vectorized logical OR matching
+other_dynamic <- df_processed %>%
+  mutate(
+    Is_Other_Abnormal = if_any(
+      c(Behavior, Cough, Ear, Joints, Navel, Wounds),
+      ~ .x >= 1
+    )
+  ) %>%
+  group_by(Farm_Group) %>%
+  summarise(N = sum(Is_Other_Abnormal, na.rm = TRUE), .groups = "drop") %>%
+  mutate(
+    RowLabel  = "Other Categories *",
+    MetricType = "Abnormal",
+    Row_Order = 1,
+    Cat_Order = 4
+  )
+
+# Extract baseline total observation rows
+totals_dynamic <- farm_denominators %>%
+  mutate(
+    N         = Total_Obs,
+    RowLabel  = "Total Observations",
+    MetricType = "Total",
+    Row_Order = 1,
+    Cat_Order = 5
+  ) %>%
+  select(-Total_Obs) # Remove the namespace collision vector
+
+# Combine datasets, append denominators and calculate prevalence vectors
+compiled_data <- bind_rows(fecal_dynamic, nasal_dynamic, eye_dynamic, other_dynamic, totals_dynamic) %>%
+  left_join(farm_denominators, by = "Farm_Group") %>%
+  mutate(
+    Prevalence = (N / Total_Obs) * 100,
+    # Standardize cell text
+    N_Formatted = format(N, big.mark = ","),
+    Pct_Formatted = case_when(
+      RowLabel == "Total Observations" ~ "100%",
+      Prevalence < 0.1 & Prevalence > 0 ~ "<0.1%",
+      TRUE ~ sprintf("%.1f%%", Prevalence)
+    )
+  )
+
+# Reshape the compiled matrix to prepare for flextable consumption
+table_ready_df <- compiled_data %>%
+  select(Farm_Group, RowLabel, N_Formatted, Pct_Formatted, Cat_Order, Row_Order) %>%
+  pivot_wider(
+    id_cols     = c(RowLabel, Cat_Order, Row_Order),
+    names_from  = Farm_Group,
+    values_from = c(N_Formatted, Pct_Formatted)
+  ) %>%
+  arrange(Cat_Order, Row_Order) %>%
+  select(
+    RowLabel,
+    Farm_A_N   = N_Formatted_Farm_A,
+    Farm_A_Pct = Pct_Formatted_Farm_A,
+    Farm_B_N   = N_Formatted_Farm_B,
+    Farm_B_Pct = Pct_Formatted_Farm_B
+  )
+
+# ==========================================
+# 2. FLEXTABLE FORMATTING
+# ==========================================
+
+border_thin  <- fp_border(color = "black", width = 0.5)
+border_thick <- fp_border(color = "black", width = 1.5)
+
+ft_output <- flextable(table_ready_df) %>%
+  set_header_labels(
+    RowLabel   = "Clinical Category",
+    Farm_A_N   = "Abnormal (Score ≥ 1)", 
+    Farm_A_Pct = "Prevalence (%)",
+    Farm_B_N   = "Abnormal (Score ≥ 1)", 
+    Farm_B_Pct = "Prevalence (%)"
+  ) %>%
+  add_header_row(
+    top = TRUE,
+    values = c(
+      "Clinical Category", 
+      "Farm A (N=443 calves)", "Farm A (N=443 calves)", 
+      "Farm B (N=277 calves)", "Farm B (N=277 calves)"
+    )
+  ) %>%
+  merge_h(part = "header") %>%
+  merge_v(j = "RowLabel", part = "header") %>%
+  align(j = 1, align = "left", part = "all") %>%
+  align(j = 2:5, align = "right", part = "all") %>%
+  align(align = "center", part = "header") %>%
+  
+  # Structural indents for subcategory score parameters
+  padding(i = c(2,3,4, 6,7,8, 10,11,12), j = 1, padding.left = 15) %>%
+  
+  # Standard academic booktabs borders
+  border_remove() %>%
+  hline_top(border = border_thick, part = "header") %>%
+  hline_bottom(border = border_thin, part = "header") %>%
+  hline_bottom(border = border_thick, part = "body") %>%
+  
+  # Emphasize final total calculation row
+  bold(i = 14, part = "body") %>%
+  hline(i = 13, border = border_thin, part = "body") %>%
+    add_footer_lines(
+    values = "*Other Categories include Behavior, Cough, Ear, Joints, Navel, and Wounds (see Table 1)."
+  ) %>%
+  flextable::font(fontname = "Times New Roman", part = "all") %>%
+  flextable::fontsize(size = 10, part = "all") %>%
+  autofit()
+
+# Render table
+ft_output
+
+# OPTIONAL: Save the 'ft_output' object created in the previous step
+#save_as_docx(ft_output, path = "Table2.docx")
+
+```
+
+
+
+# Table 3
+
+Incidence of Early Implantation Failure in the first 14 post-implantation days (Composite Primary Endpoint) and analysis of procedural risk factors (n=720).
+
+```{r table_3}
+
+# A. CREATE THE DESCRIPTIVE PART
+t1_clean <- analysis_df %>%
+  select(is_failure_fac, group, farm, order) %>%
+  tbl_summary(
+    by = is_failure_fac,
+    label = list(
+      group ~ "Skin Preparation",
+      farm ~ "Farm Location",
+      order ~ "Implantation Sequence (Learning Curve)"
+    ),
+    statistic = list(all_categorical() ~ "{n}"),
+    digits = all_categorical() ~ 0,
+    missing = "no"
+  ) %>%
+  add_overall(last = FALSE) %>%
+  # Overwrite default headers to remove Ns and apply new labels
+  modify_header(
+    stat_0 ~ "**Total (n)**",
+    stat_1 ~ "**Failed (n)**",
+    stat_2 ~ "**Success** (n=)",
+    label ~ ""
+  ) %>%
+  bold_labels()
+
+# B. CREATE THE MODEL PART (Firth Regression)
+# Firth Penalized Regression (Right Side)
+# We use the numeric 'is_failure' (0/1) for the model
+# We control maxit to ensure convergence given rare events
+firth_model <- logistf(
+  is_failure ~ group + farm + order,
+  data = analysis_df,
+  control = logistf.control(maxit = 1000)
+)
+
+t2_clean <- tbl_regression(
+  firth_model,
+  exponentiate = TRUE, 
+  pvalue_fun = ~style_pvalue(.x, digits = 3),
+  label = list(
+    group ~ "Skin Preparation",
+    farm ~ "Farm Location",
+    order ~ "Implantation Sequence (Learning Curve)"   
+  )
+) %>%
+  # Rename exp(Beta) to Odds Ratio (OR)
+  modify_header(estimate ~ "**Odds Ratio (OR)**") %>%
+  bold_p()
+
+# C. MERGE AND POLISH
+table_3 <- tbl_merge(
+  tbls = list(t1_clean, t2_clean),
+  tab_spanner = c("**Descriptive Statistics**", "**Multivariable Analysis (Firth)**")
+) %>%
+  modify_column_hide(column = stat_2_1) %>% 
+  # Clear default gtsummary footnotes (which contained the N counts)
+  remove_abbreviation() %>%
+  modify_footnote(everything() ~ NA, abbreviation = FALSE) %>%
+  as_gt() %>%
+  # Replace the em-dash in the estimate column with "Reference"
+  text_replace(
+    locations = cells_body(columns = estimate_2),
+    pattern = "—",
+    replacement = "Reference"
+  ) %>%
+  # Remove the em-dash from the CI column for reference rows
+  text_replace(
+    locations = cells_body(columns = ci_2),
+    pattern = "—",
+    replacement = ""
+  ) %>%
+  tab_header(
+    title = "Table 3. Incidence of Early Implantation Failure in first 14 post-implantation days (Composite Primary Endpoint) and analysis of procedural risk factors (n=720).",
+    subtitle = "Analysis was performed using Firth penalized logistic regression to account for rare events (n=10 failures)."
+  ) %>%
+  # Add custom formatted footnote using Markdown syntax
+  tab_source_note(
+    source_note = md("*Abbreviations*: CI, Confidence Interval.
+CWI: Clipping + Washing + Injection (Reference Group). 
+WI: Washing + Injection. 
+IO: Injection Only. 
+Value represents the median (Interquartile Range: Q1–Q3) of the implantation sequence number across the cohort. The Odds Ratio indicates the change in risk per 1 additional procedure performed.")) %>%
+  # Enforce left-alignment for the title and subtitle
+  tab_options(heading.align = "left")
+
+# Display table
+table_3
+
+# Save to Word (optinal)
+#gtsave(final_3, filename = "Table3.docx")
+
+
+```
+
+## Table 4
+
+Performance outcomes and gastrointestinal transit parameters for the gastrointestinal boluses (n=740 administrations).
+
+
+```{r table_4}
+
+# --- 1. Helper Functions (Preserved from your code) ---
+
+# Function for Mean and 95% CI (Student's t)
+get_mean_ci <- function(x) {
+  if (length(na.omit(x)) < 2) return("NA")
+  m <- mean(x, na.rm = TRUE)
+  se <- sd(x, na.rm = TRUE) / sqrt(length(na.omit(x)))
+  ci <- m + c(-1, 1) * qt(0.975, df = length(na.omit(x)) - 1) * se
+  # Returns: "16.6 (95% CI: 15.6–17.6)"
+  sprintf("%.1f (95%% CI: %.1f–%.1f)", m, ci[1], ci[2])
+}
+
+# Function for Median and 95% CI (Bootstrap)
+get_median_ci <- function(x) {
+  if (length(na.omit(x)) < 2) return("NA")
+  boot_med <- function(data, indices) median(data[indices], na.rm = TRUE)
+  set.seed(123)
+  b <- boot(data = na.omit(x), statistic = boot_med, R = 1000)
+  ci <- boot.ci(b, type = "perc")$percent[4:5]
+  m <- median(x, na.rm = TRUE)
+  # Returns: "122.0 (95% CI: 14.1–19.5)"
+  sprintf("%.1f (95%% CI: %.1f–%.1f)*", m, ci[1], ci[2])
+}
+
+# --- 2. Data Calculation (Pivot to Outcome-based rows) ---
+
+# Filter data subsets
+df_sm <- GIList %>% filter(status == "SM")
+df_si <- GIList %>% filter(status == "SI")
+df_if <- GIList %>% filter(status == "IF")
+df_me <- GIList %>% filter(status == "ME")
+
+total_n <- nrow(GIList)
+
+# Construct the 5-row dataframe manually
+table_df <- tibble(
+  Category = c(
+    "Successful Migration (SM)",
+    "Unconfirmed Exit / Retained (SI)",
+    "Immediate Regurgitation (IF)",
+    "Manufacturing Error (ME)",
+    "Total"
+  ),
+  
+  # Count (n)
+  Count = c(
+    nrow(df_sm),
+    nrow(df_si),
+    nrow(df_if),
+    nrow(df_me),
+    total_n
+  ),
+  
+  # Rate (%)
+  Rate = c(
+    nrow(df_sm) / total_n * 100,
+    nrow(df_si) / total_n * 100,
+    nrow(df_if) / total_n * 100,
+    nrow(df_me) / total_n * 100,
+    100
+  ),
+  
+  # Duration (Days) - Custom logic per row type
+  Duration = c(
+    paste0("Mean: ", get_mean_ci(as.numeric(df_sm$time_to_exit))),    # SM
+    paste0("Median: ", get_median_ci(as.numeric(df_si$time_to_exit))), # SI
+    "< 0.1",   # IF (as per image standard)
+    "N/A",     # ME (as per image standard)
+    ""         # Total
+  )
+)
+
+# Format the Rate column to 1 decimal place with "%"
+table_df$Rate_Label <- sprintf("%.1f%%", table_df$Rate)
+
+# Select and Reorder for Flextable
+final_df <- table_df %>%
+  select(Category, Count, Rate_Label, Duration)
+
+# --- 3. Flextable Formatting ---
+
+ft <- flextable(final_df) %>%
+  # Headers
+  set_header_labels(
+    Category = "Outcome Category",
+    Count = "Count (n)",
+    Rate_Label = "Rate\n(%)",
+    Duration = "Duration (Days)"
+  ) %>%
+  
+  # --- SIZING & ALIGNMENT ---
+  width(j = 1, width = 2.5) %>% # Make first col wider
+  width(j = 4, width = 2.5) %>% # Make last col wider for CI text
+  align(j = 1, align = "left", part = "all") %>%
+  align(j = 2:3, align = "center", part = "all") %>%
+  align(j = 4, align = "left", part = "all") %>% # Left align the Duration text
+  
+  # --- FONTS ---
+  flextable::font(fontname = "Times New Roman", part = "all") %>%
+  flextable::fontsize(size = 11, part = "all") %>%
+  
+  # --- BORDERS & LINES (Scientific Style) ---
+  border_remove() %>% # Clear default borders
+  hline_top(part = "header", border = fp_border(width = 1.5)) %>%
+  hline_bottom(part = "header", border = fp_border(width = 1)) %>%
+  hline_bottom(part = "body", border = fp_border(width = 1.5)) %>%
+  
+  # Add the line above "Total" (Row 5)
+  hline(i = 4, border = fp_border(width = 1)) %>%
+  
+  # --- BOLDING ---
+  bold(part = "header") %>%
+  bold(i = 5, part = "body") %>% # Bold the Total row
+  bold(j = 1, part = "body") %>% # Bold the Category names
+  
+  # --- FOOTNOTES ---
+  add_footer_lines(
+    values = c(
+      "*Note: For the SI group, duration represents the median valid observation period rather than transit time."
+    )
+  ) %>%
+  flextable::fontsize(size = 9, part = "footer") %>%
+  flextable::font(fontname = "Times New Roman", part = "footer")
+
+# Render
+ft
+
+# Save the 'ft' object created in the previous step
+#save_as_docx(ft, path = "Table4.docx")
+
+```
+
+
+## Figure 3
+
+Schematic representation of the machine learning feature engineering and Out-Of-Time (OOT) validation pipeline.
+Requires MikTeX or equivalent. 
+
+```{r figure_3}
+
+# --- CONFIGURATION ---
+tex_file <- "fig3.tex"
+pdf_file <- "fig3.pdf"
+png_file <- "fig3.png"
+
+# --- EXACT COHORT NUMBERS ---
+# These values were extracted from MLM training and generalization data set (not included).
+N_COWS_TRAIN <- "327" # no. of calves included (model fit)
+N_WIN_TRAIN  <- "164,383" # no. of rows of training data (model fit)
+N_COWS_VAL   <- "124" # no. of calves included (model generalization)
+N_WIN_VAL    <- "82,724" # no. of rows in model generalization data set
+
+# --- COLORS ---
+cols <- list(
+  input   = "#FFFFFF", 
+  target  = "#FFFFFF", 
+  process = "#F5F5F5", 
+  train   = "#FFFFFF", # Green for training
+  val     = "#FFFFFF", # Purple for unseen validation data
+  reject  = "#9E9E9E", # Red for excluded
+  buffer  = "#000000", # Grey for the dead zone
+  window  = "#FFFFFF"
+)
+
+# tikz file parameters
+tikz(tex_file, standAlone = TRUE, width = 9, height = 8.5, pointsize = 11)
+par(mar = c(0, 0, 0, 0), xpd = NA)
+plot(1, type = "n", xlim = c(0, 100), ylim = c(0, 100), axes = FALSE, xlab = "", ylab = "")
+
+# draw a box function
+draw_box <- function(x, y, w, h, text, col, border="black", lty="solid", font=1, text_col="black") {
+  rect(x - w, y - h, x + w, y + h, col = col, border = border, lwd = 2, lty=lty)
+  text(x, y, text, cex = 0.95, font = font, col = text_col)}
+
+# draw an arrow function
+draw_arrow <- function(x0, y0, x1, y1, col = "black", lwd = 2, lty=1) {
+  arrows(x0, y0, x1, y1, col = col, lwd = lwd, lty = lty, length = 0.15, angle = 20, code = 2)}
+
+# draw a panel function
+draw_panel_label <- function(x, y, label) {
+  text(x, y, label, cex = 1.8, font = 2, adj = 0)}
+
+# --- LAYOUT COORDINATES by PANELS ---
+y_A <- 97; y_inputs <- 90
+y_B <- 80; y_window <- 71
+y_C <- 58; y_check  <- 50
+y_D <- 33; y_split  <- 25
+y_final  <- 10
+
+# ==========================================
+# PANEL A: RAW DATA STREAMS
+# ==========================================
+draw_panel_label(2, y_A, "A")
+text(5, y_A, "Raw Data Streams (1-hour interval)", cex = 1, font = 3, adj = 0)
+
+draw_box(25, y_inputs, 16, 5, "Core Temp ($T_C$)\n(Ground Truth)", cols$target) # TC box
+draw_box(60, y_inputs, 14, 5, "Ambient Temp ($T_A$)", cols$input) # TA box
+draw_box(90, y_inputs, 14, 5, "Subcutaneous Temp ($T_{SC}$)", cols$input) # TSC box
+
+# ==========================================
+# PANEL B: FEATURE ENGINEERING
+# ==========================================
+draw_panel_label(2, y_B, "B")
+text(5, y_B, "Feature Engineering\n(168h Window)", cex = 1, font = 3, adj = 0)
+
+# Text: Target Value
+draw_arrow(25, y_inputs - 5, 25, y_window + 3)
+text(25, y_window, "\\textbf{Target Value}\n($T_C$ at $t_{167}$)", cex = 0.9)
+
+# Feature Vector dashed box
+rect(50, y_window - 9, 98, y_window + 10, col = cols$window, border = "grey40", lty = "dashed", lwd=1.5)
+text(74, y_window + 11, "\\textbf{Feature Vector} ($W_t$)", cex = 1)
+
+draw_box(60, y_window, 5, 5, "$t_{0}$", cols$process) # t0 box 
+text(75, y_window, "$\\dots$", cex = 2) # ...
+text(75, y_window - 7, "$W_t = [T_{SC}(t_{0},\\dots,t_{167}),\\; T_{A}(t_{0},\\dots,t_{167})] = 336$", cex = 0.9) # vector function
+draw_box(90, y_window, 5, 5, "$t_{167}$", cols$process)  # t167 box 
+
+draw_arrow(60, y_inputs - 5, 60, y_window + 5) 
+draw_arrow(90, y_inputs - 5, 90, y_window + 5) 
+
+# ==========================================
+# PANEL C: INCLUSION CRITERIA
+# ==========================================
+draw_panel_label(2, y_C, "C")
+text(5, y_C, "Inclusion Criteria", cex = 1, font = 3, adj = 0)
+
+# Completeness Check diamond
+d_x <- 50; d_y <- y_check; d_w <- 19; d_h <- 8
+polygon(c(d_x - d_w, d_x, d_x + d_w, d_x), c(d_y, d_y + d_h, d_y, d_y - d_h), col = "white", border = "black", lwd = 2)
+text(d_x, d_y, "\\textbf{Completeness Check:}\nrequire 168 consecutive hourly readings", cex = 1)
+
+draw_arrow(25, y_window - 4, 40, d_y + 4) 
+draw_arrow(74, y_window - 9, 60, d_y + 4)
+
+# Excluded Data (Path) (No)
+draw_arrow(d_x + d_w -10, d_y -4, 75, d_y - 5.5)
+draw_box(87, d_y - 5, 12, -5, "\\textbf{Excluded Data}\n(Telemetry Gaps)", cols$reject, lty="dotted")
+text(71, d_y - 2, "\\textbf{No}", cex = 1)
+
+# Valid Path (Yes)
+draw_arrow(d_x, d_y - d_h, d_x, y_D + 1)
+text(52, d_y - 11, "\\textbf{Yes}", cex = 1)
+
+# ==========================================
+# PANEL D: OUT-OF-TIME (OOT) PARTITIONING
+# ==========================================
+draw_panel_label(2, y_D + 5, "D") 
+text(5, y_D + 5, "Out-Of-Time (OOT) Partitioning", cex = 1, font = 3, adj = 0)
+
+# Box 1: Model Fit TAI Training
+train_text <- paste0("\\textbf{Model Fit ($T_{AI}$ Training)}\n",
+                     "May 14, '24 -- Apr 16, '25\n",
+                     "$n = ", N_WIN_TRAIN, "$ instances\n",
+                     "$n = ", N_COWS_TRAIN, "$ calves")
+draw_box(d_x, d_y - 20, 18, 4, train_text, cols$train)
+
+# Arrow from box 1 -> 2
+draw_arrow(d_x, y_D - 7, d_x, y_split - 4)
+
+# Box 2: 30-Day Buffer
+buffer_text <- "\\textbf{30-Day Buffer}\nApril 17 -- May 15, '25\n(Purged to Prevent Data Leakage)"
+draw_box(d_x, y_D - 15, 40, 3, buffer_text, cols$buffer, lty="solid", text_col="white")
+
+# Arrow from box 2 -> 3
+draw_arrow(d_x, y_D - 18, d_x, y_split - 15)
+
+# Box 3: Generalization TAI Validation
+val_text <- paste0("\\textbf{Generalization ($T_{AI}$ Validation)}\n",
+                   "May 16 -- Oct 30, '25\n",
+                   "$n = ", N_WIN_VAL, "$ instances\n",
+                   "$n = ", N_COWS_VAL, "$ calves")
+draw_box(d_x, y_D - 27, 18, 4, val_text, cols$val)
+
+# --- CLOSE DEVICE AND CONVERT ---
+dev.off()
+
+texi2pdf(tex_file, clean = TRUE) # export as PDF
+pdf_convert(pdf_file, format = "png", dpi = 600, filenames = "fig3.png") # convert PDF to PNG
+
+```
+
+
+
+# Figure 4
+
+Stratified distribution of maximum composite health scores observed per calf during the 14-day post-implantation monitoring period.
+
+
+```{r figure_4}
+
+# A. Define the Targets (The N per Farm, A = 443; B = 277)
+target_N <- tibble(
+  Farm = c("Farm A", "Farm B"),
+  Target_Total = c(443, 277)
+)
+
+# B. Process your existing data (Scores 1-10)
+# Load 'calves_health'
+counts_non_zero <- calves_health %>%
+  mutate(max_healthScore = as.integer(max_healthScore)) %>%
+  filter(between(max_healthScore, 1, 10)) %>%
+  group_by(Farm, max_healthScore) %>%
+  count(name = "n") %>%
+  ungroup()
+
+# C. Calculate the "Zeros" (Score 0) dynamically
+zeros_calculated <- counts_non_zero %>%
+  group_by(Farm) %>%
+  summarise(Existing_Count = sum(n), .groups = "drop") %>%
+  left_join(target_N, by = "Farm") %>%
+  mutate(n = Target_Total - Existing_Count,
+         max_healthScore = 0L) %>%
+  select(Farm, max_healthScore, n)
+
+# D. Combine into Plot Data
+plot_data <- bind_rows(counts_non_zero, zeros_calculated) %>%
+  complete(Farm, max_healthScore = 0:10, fill = list(n = 0)) %>%
+  arrange(Farm, max_healthScore) %>%
+  group_by(Farm) %>%
+  mutate(
+    total_n = sum(n),
+    pct = n / total_n,
+    # Label format: "Count\n(Pct%)"
+    label_text = ifelse(n > 0, paste0(n, "\n(", sprintf("%.1f", pct*100), "%)"), "")
+  ) %>%
+  ungroup() %>%
+  mutate(
+    Farm_Label = paste0(Farm, " (n=", total_n, ")")
+  )
+
+# --- 2. STATISTICAL ANALYSIS (Wilcoxon) ---
+
+# We use 'uncount' to turn the summary table back into 720 rows of data
+stats_data <- plot_data %>% 
+  uncount(n) 
+
+# Run the Two-Sided Wilcoxon Rank Sum Test
+w_test <- wilcox.test(max_healthScore ~ Farm, data = stats_data)
+
+# Create the P-value Label
+# If p < 0.001, show "< 0.001", otherwise show exact number
+pval_string <- if(w_test$p.value < 0.001){
+  "< 0.001"
+} else {
+  paste0("= ", round(w_test$p.value, 3))
+}
+
+# Combine into a sentence for the plot
+stats_subtitle <- paste0("Comparison of distributions: Wilcoxon rank sum test, p ", pval_string)
+
+# --- 3. PLOTTING ---
+# use COMPAG required font "Times New Roman" for plot
+font_family <- "serif" 
+
+# Create plot
+p <- ggplot(plot_data, aes(x = max_healthScore, y = n)) +
+  
+  # A. HIGHLIGHT ZONE ("Mild Disease")
+  annotate("rect", xmin = 2.5, xmax = 5.5, ymin = 0, ymax = Inf, 
+           fill = "grey85", alpha = 0.5) +
+  
+  # B. BARS
+  geom_col(width = 0.7, fill = "grey40", color = "black") +
+  
+  # C. TEXT LABELS ON BARS
+  geom_text(
+    aes(label = label_text), 
+    vjust = -0.2, 
+    size = 3.5, 
+    lineheight = 0.8, 
+    family = font_family
+  ) +
+  
+  # D. FACETS
+  facet_wrap(~Farm_Label, ncol = 1) +
+  
+  # E. ANNOTATIONS
+  annotate("text", x = 4, y = max(plot_data$n) * 0.9, 
+           label = "Mild\nDisease", fontface = "italic", size = 3.5, 
+           color = "grey30", family = font_family) +
+  
+  # F. SCALES & LABELS
+  scale_x_continuous(breaks = 0:10) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) + 
+  
+  labs(
+    x = "Maximum Cumulative Health Score (0–10)",
+    y = "Number of Calves",
+    subtitle = stats_subtitle 
+  ) +
+  
+  # G. THEME
+  theme_minimal(base_family = font_family) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    # Style the subtitle (the stats)
+    plot.subtitle = element_text(face = "italic", size = 12, margin = margin(b=10)),
+    strip.text = element_text(size = 12, face = "bold", hjust = 0),
+    strip.background = element_rect(fill = "grey95", color = NA),
+    axis.title = element_text(face = "bold", size = 12),
+    axis.text = element_text(size = 11, color = "black"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+print(p)
+
+# Save
+ggsave("Figure4_export.pdf", plot = p, width = 8, height = 7, device = cairo_pdf)
+
+# 2. Export PNG file in High-Resolution 
+ggsave(
+  filename = "Figure4_export.png",
+  plot = p,
+  width = 10,    # Width in inches
+  height = 6,    # Height in inches
+  dpi = 300,     # 300 DPI for publication quality (High Res)
+  units = "in"
+)
+
+```
+
+
+
+
+## Figure 5
+
+Cumulative incidence of subcutaneous temperature implant (SCI) expulsion during the 60-day study period (n=720). 
+
+Table 1: Baseline characteristics and raw complication rates.
+
+```{r figure_5}
+
+# create survival curve data
+surv_df <- analysis_df %>%
+  mutate(
+    # 1. Calculate time to death (if any) relative to insertion
+    days_to_death = as.numeric(difftime(dead, insertion, units = "days")),
+  
+    time_60 = case_when(
+      !is.na(days_to_expulsion) & days_to_expulsion <= 60 ~ days_to_expulsion,
+      !is.na(days_to_death) & days_to_death <= 60 ~ days_to_death,
+      TRUE ~ 60
+    ),
+    
+    status_60 = case_when(
+      !is.na(days_to_expulsion) & days_to_expulsion <= 60 ~ 1, # Event
+      TRUE ~ 0 # Censored
+    )
+  )
+
+# Fix animals with ID 4125 and 2347, as they had SAE due to implantation and cannot be taken directly into survival analysis without prior modification.
+surv_df <- surv_df %>%
+  mutate(
+    time_60   = if_else(calf_id %in% c(4125, 2347), 8L, time_60),
+    status_60 = if_else(calf_id %in% c(4125, 2347), 1L, status_60),
+    days_to_expulsion = if_else(calf_id %in% c(4125, 2347), 8L, days_to_expulsion)
+    )
+
+# Check the result (OPTIONAL)
+# glimpse(surv_df)
+
+# --- CREATE SURVIVAL OBJECT ---
+fit_60 <- survfit(Surv(time_60, status_60) ~ group, data = surv_df)
+
+# --- CLEAN NAMES AT SOURCE ---
+# This guarantees the table shows "CWI" instead of "group=CWI"
+names(fit_60$strata) <- gsub("group=", "", names(fit_60$strata))
+
+# --- DEFINE TICKS ---
+# Day 0, 14 and 60
+custom_breaks <- sort(unique(c(seq(0, 60, by = 10), 14)))
+
+# --- DEFINE A CONSISTENT THEME ---
+# the font family
+times_theme <- theme_minimal(base_family = "Times New Roman") + 
+  theme(
+    panel.grid.minor = element_line(linewidth = 0.2, color = "grey92"),
+    plot.title = element_text(face = "bold"),
+    text = element_text(family = "Times New Roman") # Fail safe
+  )
+
+# --- 1. SETUP THEMES ---
+# Use "serif" for Times New Roman on Windows
+font_family <- "serif" 
+
+# Main Plot Theme
+main_theme <- theme_minimal(base_family = font_family) + 
+  theme(
+    panel.grid.minor = element_blank(),
+    panel.grid.major = element_line(color = "grey92", linewidth = 0.3),
+    plot.title = element_text(face = "bold", size = 14),
+    
+    # Y-Axis Title (Left Margin to avoid overlap)
+    axis.title.y = element_text(face = "bold", size = 14, margin = margin(r = 30)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    
+    # X-Axis Title
+    axis.title.x = element_text(face = "bold", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.ticks = element_line(color = "black", linewidth = 0.8), 
+    
+    # LEGEND (Top Right, Vertical, White Box)
+    legend.position = "inside",
+    legend.position.inside = c(-0.80, -0.85), # Coordinates (0-1)
+    legend.direction = "vertical",
+    legend.text = element_text(size = 11),
+    legend.title = element_blank(),
+    # White background with thin white border
+    legend.background = element_rect(fill = "white", color = "white", linewidth = 0.5) 
+  )
+
+# Table Theme
+table_theme <- theme_minimal(base_family = font_family) +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    axis.title.x = element_text(size = 12, face = "bold", margin = margin(t = 10)),
+    axis.text.x = element_text(size = 11, color = "black", face = "bold"),
+    axis.text.y = element_text(size = 11, face = "bold", color = "black", hjust = 1),
+    axis.title.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid = element_blank(),
+    plot.margin = unit(c(0, 1, 0.5, 0), "cm") 
+  )
+
+# --- FIT MODEL ---
+fit_60 <- survfit(Surv(time_60, status_60) ~ group, data = surv_df)
+
+# 1. Get summary at Day 14 and Day 60
+summary_stats <- summary(fit_60, times = c(14, 60))
+
+# 2. Calculate Incidence (1 - Survival)
+incidence <- 1 - summary_stats$surv
+groups <- summary_stats$strata
+times <- summary_stats$time
+
+# 3. Print the results
+print(data.frame(
+  Group = groups,
+  Day = times,
+  Survival_Prob = round(summary_stats$surv, 4),
+  FAILURE_RATE_Percent = paste0(round(incidence * 100, 2), "%"),
+  Y_COORDINATE = round(incidence, 4)
+))
+
+# --- 3. CREATE PLOT OBJECT ---
+p_obj <- ggsurvplot(
+  fit_60,
+  data = surv_df,
+  fun = "event", 
+  
+  # AESTHETICS
+  palette = "jco", 
+  linetype = c("solid", "dashed", "dotted"), 
+  linewidth = 1.2,
+  censor = TRUE,
+  censor.shape = 124, 
+  censor.size = 5,
+  
+  # CONFIDENCE INTERVALS
+  conf.int = TRUE,
+  conf.int.alpha = 0.1, 
+  
+  # LABELS
+  legend.labs = c("CWI (Clip+Wash+Injection)", "WI (Wash+Injection)", "IO (Injection Only)"),
+  xlab = "Days Post-Implantation",
+  ylab = "Cumulative Incidence of Expulsion (%)",
+  title = "",
+  
+  # P-VALUE
+  pval = TRUE,
+  pval.coord = c(35, 0.01), 
+  pval.size = 5,
+  
+  # AXES
+  xlim = c(0, 60),
+  ylim = c(0, 0.07), 
+  break.time.by = 10,
+  
+  # RISK TABLE
+  risk.table = TRUE,
+  risk.table.height = 0.22,
+  risk.table.y.text = TRUE,        
+  risk.table.y.text.col = FALSE,  
+  tables.theme = table_theme,      
+  fontsize = 5,
+  
+  ggtheme = main_theme,
+  legend = c(0.80, 0.85)
+)
+
+# --- 4. CUSTOMIZE MAIN PLOT ---
+p_main <- p_obj$plot +
+  # Y-Axis: Percent format, with slight buffer at bottom for "0%"
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), 
+                     limits = c(-0.002, 0.07), 
+                     expand = c(0, 0)) + 
+  
+  scale_x_continuous(breaks = sort(unique(c(seq(0, 60, 10), 14)))) +
+ 
+  # Highlight Window
+  annotate("rect", xmin = 0, xmax = 14, ymin = 0, ymax = Inf, 
+           alpha = 0.05, fill = "grey50") + 
+  annotate("text", x = 7, y = 0.065, label = "Daily Monitoring\n(Day 0–14)", 
+           size = 4, fontface = "italic", color = "grey40", family = font_family) +
+  
+  # ---------------------------------------------------------
+  # NUMERIC ANNOTATIONS 
+  # ---------------------------------------------------------
+  
+  # --- DAY 14 ANNOTATIONS ---
+  annotate("label", x = 14, y = 0.0251, label = "2.51%", 
+           size = 3.5, vjust = -1, family = font_family, fontface = "bold",
+           fill = "#0073C2", color = "white") + 
+  annotate("label", x = 13.8, y = 0.0126, label = "1.26%", 
+           size = 3.5, vjust = -0.5, family = font_family, fontface = "bold",
+           fill = "#EFC000", color = "black") + 
+  annotate("label", x = 14, y = 0.0, label = "0.42%", 
+           size = 3.5, vjust = 0.5, family = font_family, fontface = "bold",
+           fill = "#595959", color = "white") +
+
+# --- DAY 60 ANNOTATIONS ---
+  
+  # Group CWI (Blue Line) -> White Text on Blue Box
+  annotate("label", x = 58.5, y = 0.033, label = "2.94%", 
+           size = 3.5, hjust = 0, family = font_family, fontface = "bold",
+           fill = "#0073C2", color = "white") + 
+  # Group WI (Gold Line) -> Black Text on Gold Box (for readability)
+  # Nudged DOWN slightly to make room for the box size
+  annotate("label", x = 58.5, y = 0.025, label = "2.12%", 
+           size = 3.5, hjust = 0, family = font_family, fontface = "bold",
+           fill = "#EFC000", color = "black") + 
+  # Group IO (Grey Line) -> White Text on Dark Grey Box
+  # Nudged UP slightly to avoid the Gold box
+  annotate("label", x = 58.5, y = 0.017, label = "2.10%", 
+           size = 3.5, hjust = 0, family = font_family, fontface = "bold",
+           fill = "#595959", color = "white") +
+  
+  # Layout Margins
+  theme(
+    axis.title.x = element_blank(),
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    # Bottom margin increased to 0.5cm to show "0%"
+    plot.margin = unit(c(0.5, 1, 0.5, 1), "cm") 
+  ) 
+
+# --- FONT FIXER LOOP (MAIN PLOT) ---
+# This forces "serif" (Times) on the P-value and other text layers
+for(i in seq_along(p_main$layers)){
+  if(inherits(p_main$layers[[i]]$geom, "GeomText")){
+    p_main$layers[[i]]$aes_params$family <- font_family
+    p_main$layers[[i]]$aes_params$colour <- "black"
+  }
+}
+
+# --- CUSTOMIZE TABLE & FIX FONTS ---
+p_table <- p_obj$table +
+  scale_x_continuous(breaks = sort(unique(c(seq(0, 60, 10), 14)))) +
+  scale_y_discrete(labels = c("CWI", "WI", "IO")) +
+  theme(plot.margin = unit(c(0, 1, 0.5, 1), "cm")) 
+
+# Font Fixer for Risk Table Numbers
+for(i in seq_along(p_table$layers)){
+  if(inherits(p_table$layers[[i]]$geom, "GeomText")){
+    p_table$layers[[i]]$aes_params$family <- font_family
+    p_table$layers[[i]]$aes_params$colour <- "black"
+  }
+}
+
+# --- ALIGN PLOT+TABLE with exact TICKS AND SAVE ---
+figure5 <- plot_grid(
+  p_main, 
+  p_table, 
+  align = "v", 
+  axis = "lr", 
+  ncol = 1, 
+  rel_heights = c(3, 1)
+)
+
+print(figure5)
+
+# Save and Export: PDF and PNG files
+ggsave("Figure5.pdf", figure5, width = 10, height = 7, device = cairo_pdf)
+ggsave("Figure5.png", figure5, width = 10, height = 7, dpi = 600)
+
+```
+
+## Figure S1
+
+Covariate balance across subcutaneous implant preparation variants before and after Inverse Probability Treatment Weighting (IPTW). 
+
+```{r figure_s1}
+
+# --- RUN WEIGHTING ---
+W_out <- weightit(group ~ age_at_insertion + baseline_healthScore + farm + order,
+                  data = analysis_df,
+                  method = "ps",
+                  estimand = "ATE")
+
+# --- EXTRACT & PROCESS DATA ---
+balance_stats <- bal.tab(W_out, un = TRUE, binary = "std", continuous = "std")
+
+plot_data <- balance_stats$Balance %>%
+  tibble::rownames_to_column("Variable") %>%
+  select(Variable, Max.Diff.Un, Max.Diff.Adj) %>%
+  mutate(Variable = recode(Variable,
+    "age_at_insertion" = "Age at Insertion (Days)",
+    "baseline_healthScore" = "Baseline Health Score",
+    "farm_B" = "Farm Location (Site B)",
+    "order" = "Implantation Sequence"
+  )) %>%
+  pivot_longer(cols = c(Max.Diff.Un, Max.Diff.Adj), 
+               names_to = "Sample", 
+               values_to = "ASMD") %>%
+  mutate(
+    Abs_ASMD = abs(ASMD),
+    Sample = if_else(Sample == "Max.Diff.Un", "Unadjusted", "Adjusted"),
+    # Create the numeric label
+    Label = sprintf("%.3f", Abs_ASMD),
+    
+    # --- VERTICAL SEPARATION ---
+    # If Unadjusted (Red), put label ABOVE the dot (-1)
+    # If Adjusted (Blue), put label BELOW the dot (+2)
+    V_Position = if_else(Sample == "Unadjusted", -0.8, 1.8)
+  )
+
+# --- SORTING ---
+order_levels <- plot_data %>%
+  filter(Sample == "Unadjusted") %>%
+  arrange(Abs_ASMD) %>% 
+  pull(Variable)
+
+plot_data$Variable <- factor(plot_data$Variable, levels = order_levels)
+
+# --- CREATE PLOT ---
+font_family <- "serif" # Or "Times New Roman"
+
+love_plot <- ggplot(plot_data, aes(x = Abs_ASMD, y = Variable, color = Sample, shape = Sample)) +
+  
+  # Reference Lines
+  geom_vline(xintercept = 0, linetype = "solid", color = "grey60", linewidth = 0.8) +
+  geom_vline(xintercept = 0.1, linetype = "dashed", color = "grey60") +
+  
+  # Threshold Label (Moved up slightly to fit)
+  annotate("text", x = 0.105, y = Inf, label = "Threshold (0.10)", 
+           angle = 90, vjust = 1.5, hjust = 1.1, size = 3.5, color = "grey40", family = font_family) +
+
+  # Points
+  geom_point(size = 5, alpha = 0.9) +
+  
+  # --- LABELS ---
+  # Calculated 'V_Position' to move Up/Down
+  geom_text(aes(label = Label, vjust = V_Position), 
+            size = 4, 
+            family = font_family,
+            show.legend = FALSE,
+            fontface = "bold") + # Bold helps readability
+  
+  # Colors & Shapes
+  scale_color_manual(values = c("Adjusted" = "#0073C2", "Unadjusted" = "#CD534C")) + 
+  scale_shape_manual(values = c("Adjusted" = 19, "Unadjusted" = 17)) + 
+  
+  # SCALES
+  scale_y_discrete() + # for Categorical Y-Axis
+  
+  # Expand X axis (Right side) so labels don't get cut off
+  scale_x_continuous(expand = expansion(mult = c(0.05, 0.15)), limits = c(0, NA)) +
+
+  # Labels
+  labs(
+    x = "Max. Absolute Standardized Mean Difference (ASMD)",
+    y = "", 
+    title = ""
+  ) +
+  
+  # Theme
+  theme_minimal(base_family = font_family) +
+  theme(
+    # Increase left margin for long variable names
+    plot.margin = margin(t = 10, r = 20, b = 10, l = 10),
+    
+    axis.text.y = element_text(size = 12, color = "black", face = "bold"),
+    axis.text.x = element_text(size = 11, color = "black"),
+    axis.title.x = element_text(size = 12, face = "bold", margin = margin(t = 10)),
+    
+    legend.position = "bottom",
+    legend.text = element_text(size = 12),
+    legend.title = element_blank(),
+    
+    panel.grid.minor = element_blank(),
+    panel.grid.major.y = element_line(color = "grey90", linetype = "dotted"),
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 0.5)
+  )
+
+print(love_plot)
+
+# Export as PDF and PNG
+ggsave("FigureS1.pdf", love_plot, device = cairo_pdf, width = 9, height = 6) # Increased width to 9 to ensure things fit
+ggsave("FigureS1.png", love_plot, width = 8, height = 5, dpi = 600)
+
+```
+
+```{r session_info}
+#| echo: true
+#| message: false
+#| warning: false
+
+# =========================================================================
+# 1. HARVEST ATTACHED PACKAGES INFO
+# =========================================================================
+attached_structures <- sessionInfo()$otherPkgs
+
+if (!is.null(attached_structures)) {
+  # Sort the harvested package names alphabetically for logging
+  target_packages <- sort(names(attached_structures))
+  
+  # Vectorized extraction to map package names
+  package_metadata <- McCatch <- sapply(target_packages, function(pkg) {
+    as.character(packageVersion(pkg))
+  })
+} else {
+  package_metadata <- c("None Detected" = "N/A")
+}
+
+# Capture core environment and operating system metrics
+r_version  <- R.version.string
+os_details <- sprintf("%s %s (%s)", Sys.info()[["sysname"]], Sys.info()[["release"]], Sys.info()[["machine"]])
+studio_version <- if (rstudioapi::isAvailable()) {
+  as.character(rstudioapi::versionInfo()$version)
+} else {
+  "Headless/Non-RStudio Session"
+}
+
+# =========================================================================
+# 2. CONSTRUCT PLAIN-TEXT BLOCK
+# =========================================================================
+manifest_text <- c(
+  "=========================================================================",
+  "COMPUTATIONAL REPRODUCIBILITY MANIFEST",
+  sprintf("Generated on: %s", Sys.time()),
+  "=========================================================================",
+  "",
+  "[Core Software Environments]",
+  sprintf("  R Engine:         %s", r_version),
+  sprintf("  RStudio IDE:      %s", studio_version),
+  sprintf("  Operating System: %s", os_details),
+  "",
+  "[Active Production Package Dependencies]"
+)
+
+# Append names and versions using low-overhead C-level string formatting alignment
+if (length(package_metadata) > 0 && names(package_metadata)[1] != "None Detected") {
+  for (i in seq_along(package_metadata)) {
+    manifest_text <- c(manifest_text, sprintf("  %-15s : v%s", names(package_metadata)[i], package_metadata[i]))
+  }
+} else {
+  manifest_text <- c(manifest_text, "  No user-attached packages found in session.")
+}
+
+manifest_text <- c(manifest_text, "", "=========================================================================")
+
+# =========================================================================
+# 3. DUAL-OUTPUT EXECUTION
+# =========================================================================
+# A. Output the static asset directly to your local file path for Mendeley archiving
+writeLines(manifest_text, "reproducibility_manifest.txt")
+
+# B. Echo the formatted string directly into the compiled Quarto report
+cat("```text\n")
+cat(manifest_text, sep = "\n")
+cat("\n```")
+
+
+```
+
